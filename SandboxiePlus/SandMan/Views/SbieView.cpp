@@ -133,6 +133,7 @@ CSbieView::CSbieView(QWidget* parent) : CPanelView(parent)
 	m_pCtxPinToRun = m_pCtxMenu->addAction(tr("Pin to Run Menu"), this, SLOT(OnMenuContextAction()));
 	m_pCtxPinToRun->setCheckable(true);
 	m_pCtxMkLink = m_pCtxMenu->addAction(CSandMan::GetIcon("MkLink"), tr("Create Shortcut"), this, SLOT(OnMenuContextAction()));
+	m_pCtxStartMenu = m_pCtxMenu->addAction(CSandMan::GetIcon("StartMenu"), tr("Add to Start Menu"), this, SLOT(OnMenuContextAction()));
 
 	m_pRemove = new QAction(this);
 	m_pRemove->setShortcut(QKeySequence::Delete);
@@ -2082,7 +2083,7 @@ void CSbieView::OnSandBoxAction(QAction* Action, const QList<CSandBoxPtr>& SandB
 	theGUI->CheckResults(Results, this);
 }
 
-bool CSbieView::CreateShortcutEx(const QString& LinkPath, const QString& BoxName, QString LinkName, const QString &IconPath, int IconIndex, const QString &WorkDir)
+bool CSbieView::CreateShortcutEx(const QString& LinkPath, const QString& BoxName, QString LinkName, const QString &IconPath, int IconIndex, const QString &WorkDir, bool bStartMenu)
 {
 	if (LinkName.isEmpty()) {
 		int pos = LinkPath.lastIndexOf(L'\\');
@@ -2098,7 +2099,7 @@ bool CSbieView::CreateShortcutEx(const QString& LinkPath, const QString& BoxName
 		}
 	}
 
-	QString Path = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation).replace("/", "\\");
+	QString Path = QStandardPaths::writableLocation(bStartMenu ? QStandardPaths::ApplicationsLocation : QStandardPaths::DesktopLocation).replace("/", "\\");
 	//Path = QFileDialog::getExistingDirectory(this, tr("Select Directory to create Shortcut in"), Path).replace("/", "\\");
 	//if (Path.isEmpty())
 	//	return;
@@ -2107,7 +2108,8 @@ bool CSbieView::CreateShortcutEx(const QString& LinkPath, const QString& BoxName
 		Path.append("\\");
 	Path += "[" + BoxName + "] " + LinkName;
 
-	Path = QFileDialog::getSaveFileName(theGUI, tr("Create Shortcut to sandbox %1").arg(BoxName), Path, QString("Shortcut files (*.lnk)")).replace("/", "\\");
+	if (!bStartMenu) // the start menu shortcut is created without asking, an existing one gets overwritten
+		Path = QFileDialog::getSaveFileName(theGUI, tr("Create Shortcut to sandbox %1").arg(BoxName), Path, QString("Shortcut files (*.lnk)")).replace("/", "\\");
 	if (Path.isEmpty())
 		return false;
 
@@ -2458,16 +2460,17 @@ void CSbieView::OnMenuContextAction()
 				pBoxPlus->DelValue("RunCommand", Link);
 		}
 	}
-	else if (pAction == m_pCtxMkLink)
+	else if (pAction == m_pCtxMkLink || pAction == m_pCtxStartMenu)
 	{
 		QString LinkTarget = m_pCtxMkLink->data().toString();
 		QString LinkName = m_pCtxMkLink->property("Name").toString();
 		QString Icon = m_pCtxMkLink->property("Icon").toString();
+		if (Icon.isEmpty()) Icon = pBoxPlus->GetCommandFile(LinkTarget); // shortcuts without an explicit icon use the program's own
 		int IconIndex = m_pCtxMkLink->property("IconIndex").toInt();
 		QString WorkingDir = m_pCtxMkLink->property("WorkingDir").toString();
 		QString BoxName = pBoxPlus->GetName();
 
-		CreateShortcutEx(LinkTarget, BoxName, LinkName, Icon, IconIndex, WorkingDir);
+		CreateShortcutEx(LinkTarget, BoxName, LinkName, Icon, IconIndex, WorkingDir, pAction == m_pCtxStartMenu);
 	}
 }
 

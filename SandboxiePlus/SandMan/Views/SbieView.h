@@ -74,7 +74,7 @@ public:
 
 	QMap<QString, QStringList>	GetGroups() { return m_Groups; }
 
-	static bool					CreateShortcutEx(const QString& LinkPath, const QString& BoxName, QString LinkName = QString(), const QString& IconPath = QString(), int IconIndex = 0, const QString& WorkDir = QString());
+	static bool					CreateShortcutEx(const QString& LinkPath, const QString& BoxName, QString LinkName = QString(), const QString& IconPath = QString(), int IconIndex = 0, const QString& WorkDir = QString(), bool bStartMenu = false);
 
 signals:
 	void						BoxSelected();
@@ -254,6 +254,7 @@ private:
 	QMenu*					m_pCtxMenu;
 	QAction*				m_pCtxPinToRun;
 	QAction*				m_pCtxMkLink;
+	QAction*				m_pCtxStartMenu;
 
 	QMenu*					m_pCurMenu;
 
