@@ -2497,11 +2497,27 @@ static QIcon CSbieView__GetCachedFileIcon(const QString& filePath, QFileIconProv
 	return icon;
 }
 
-void CSbieView::UpdateStartMenu(CSandBoxPlus* pBoxEx)
+void CSbieView::UpdateStartMenu(CSandBoxPlus* pBoxEx, QSet<QString>* pRunMenu)
 {
 	foreach(const CSandBoxPlus::SLink& Link, pBoxEx->GetStartMenu())
 	{
-		QMenu* pMenu = GetMenuFolder(Link.Folder, m_pMenuRunStart, m_MenuFolders);
+		QString Command;
+		if(Link.Target.contains(" "))
+			Command = "\"" + Link.Target + "\"";
+		else
+			Command = Link.Target;
+		if(!Link.Arguments.isEmpty())
+			Command += " " + Link.Arguments;
+
+		if (pRunMenu) { // flat run menu entries: skip web links, uninstallers, pinned entries and duplicates
+			QString Arguments;
+			QString Key = pBoxEx->GetCommandFile(Command, &Arguments).toLower() + "|" + Arguments.trimmed();
+			if (Link.Url || Link.Name.contains("uninstall", Qt::CaseInsensitive) || pRunMenu->contains(Key))
+				continue;
+			pRunMenu->insert(Key);
+		}
+
+		QMenu* pMenu = pRunMenu ? m_pMenuRun : GetMenuFolder(Link.Folder, m_pMenuRunStart, m_MenuFolders);
 
 		QAction* pAction = pMenu->addAction(Link.Name, this, SLOT(OnSandBoxAction()));
 		QIcon Icon;
@@ -2514,13 +2530,6 @@ void CSbieView::UpdateStartMenu(CSandBoxPlus* pBoxEx)
 		}
 		if (Icon.isNull()) Icon = CSbieView__GetCachedFileIcon(Link.Target, m_IconProvider, m_RunMenuFileIconCache);
 		pAction->setIcon(Icon);
-		QString Command;
-		if(Link.Target.contains(" "))
-			Command = "\"" + Link.Target + "\"";
-		else
-			Command = Link.Target;
-		if(!Link.Arguments.isEmpty())
-			Command += " " + Link.Arguments;
 		pAction->setData(Command);
 		if(!Link.Icon.isEmpty()) pAction->setProperty("Icon", Link.Icon);
 		pAction->setProperty("IconIndex", Link.IconIndex);
@@ -2537,6 +2546,7 @@ void CSbieView::UpdateRunMenu(const CSandBoxPtr& pBox)
 	while (!m_RunFolders.isEmpty())
 		m_RunFolders.take(m_RunFolders.firstKey())->deleteLater();
 
+	QSet<QString> RunMenu;
 	QStringList RunOptions = pBox->GetTextList("RunCommand", true, false, true);
 	foreach(const QString& RunOption, RunOptions) 
 	{
@@ -2552,7 +2562,9 @@ void CSbieView::UpdateRunMenu(const CSandBoxPtr& pBox)
 
 		StrPair FileIndex = Split2(Entry["Icon"].toString(), ",", true);
 
-		QString CmdFile = pBoxEx->GetCommandFile(Entry["Command"].toString());
+		QString CmdArgs;
+		QString CmdFile = pBoxEx->GetCommandFile(Entry["Command"].toString(), &CmdArgs);
+		RunMenu.insert(CmdFile.toLower() + "|" + CmdArgs.trimmed());
 
 		QString IconFile;
 		int IconIndex ;
@@ -2584,6 +2596,8 @@ void CSbieView::UpdateRunMenu(const CSandBoxPtr& pBox)
 		pAction->setProperty("IconIndex", IconIndex);
 		pAction->setProperty("WorkingDir", Entry["WorkingDir"]);
 	}
+
+	UpdateStartMenu(pBoxEx.data(), &RunMenu);
 
 	if (!m_pMenuRunStart)
 		return;

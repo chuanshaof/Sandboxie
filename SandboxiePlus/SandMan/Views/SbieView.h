@@ -121,7 +121,7 @@ protected:
 	virtual QTreeView*			GetView() { return m_pSbieTree; }
 	virtual QAbstractItemModel* GetModel() { return m_pSortProxy; }
 
-	virtual void				UpdateStartMenu(CSandBoxPlus* pBoxEx);
+	virtual void				UpdateStartMenu(CSandBoxPlus* pBoxEx, QSet<QString>* pRunMenu = NULL);
 	virtual void				UpdateRunMenu(const CSandBoxPtr& pBox);
 
 	void						OnMoveTo(const QString& Group);
